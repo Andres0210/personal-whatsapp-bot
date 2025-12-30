@@ -1,5 +1,6 @@
 package com.autoflowbot.chat_service.client;
 
+import com.autoflowbot.chat_service.dto.whatsapp_message.Answer;
 import com.autoflowbot.chat_service.dto.whatsapp_message.SendTextMessageRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -58,5 +59,20 @@ public class MetaWhatsappClient {
                 .block();
     }
 
+    public Answer sendMessageToAi(String message, String username, String name) {
 
+        return webClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .scheme("http")
+                        .host("localhost")
+                        .port(8080)
+                        .path("/api/rag/amilcar/chat")
+                        .queryParam("message", message)
+                        .queryParam("name", name)
+                        .build())
+                .header("username", username)
+                .retrieve()
+                .bodyToMono(Answer.class)
+                .block();
+    }
 }

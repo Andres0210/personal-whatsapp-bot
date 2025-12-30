@@ -1,9 +1,11 @@
 package com.autoflowbot.chat_service.service;
 
+import com.autoflowbot.chat_service.dto.whatsapp_message.Answer;
 import com.autoflowbot.chat_service.dto.whatsapp_message.WhatsappWebhookDto;
 import com.autoflowbot.chat_service.mapper.WhatsappMessageMapper;
 import com.autoflowbot.chat_service.model.WhatsappMessages;
 import com.autoflowbot.chat_service.repository.WhatsappMessageRepository;
+import com.autoflowbot.chat_service.service.processor.GetIAResponse;
 import com.autoflowbot.chat_service.service.processor.SendWhatsappTextMessage;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import lombok.extern.slf4j.Slf4j;
@@ -21,14 +23,17 @@ public class WhatsappMessageServiceImpl implements WhatsappMessageService {
     private final WhatsappMessageRepository messageRepository;
     private final WhatsappMessageMapper messageMapper;
     private final SendWhatsappTextMessage sendWhatsappTextMessage;
+    private final GetIAResponse getIAResponse;
 
     @Value("${webhook.validation.key}") // Change to application properties
     private String verifyToken;
 
-    public WhatsappMessageServiceImpl(WhatsappMessageRepository messageRepository, WhatsappMessageMapper messageMapper, SendWhatsappTextMessage sendWhatsappTextMessage) {
+    public WhatsappMessageServiceImpl(WhatsappMessageRepository messageRepository, WhatsappMessageMapper messageMapper,
+                                      SendWhatsappTextMessage sendWhatsappTextMessage, GetIAResponse getIAResponse) {
         this.messageRepository = messageRepository;
         this.messageMapper = messageMapper;
         this.sendWhatsappTextMessage = sendWhatsappTextMessage;
+        this.getIAResponse = getIAResponse;
     }
 
     @Override
@@ -53,8 +58,7 @@ public class WhatsappMessageServiceImpl implements WhatsappMessageService {
 
     @Override
     public void receiveMessage(WhatsappWebhookDto message) throws JsonProcessingException {
-        var to = "573016957368";
-        var mensajeRespuesta = "hola amilkar como estás?";
+
         var entry = message.getEntry();
         if (entry == null || entry.isEmpty()) {
             return;
@@ -65,11 +69,16 @@ public class WhatsappMessageServiceImpl implements WhatsappMessageService {
             return;
         }
         var value = changes.get(0).getValue();
+
         if (value == null || value.getMessages() == null || value.getMessages().isEmpty()) {
             return;
         }
 
+        var contacto = value.getContacts().get(0).getProfile().getName();
+
+
         var incomingMessage = value.getMessages().get(0);
+        String phoneNumberIn = incomingMessage.getFrom();
 
         String messageType = incomingMessage.getType();
 
@@ -82,10 +91,9 @@ public class WhatsappMessageServiceImpl implements WhatsappMessageService {
                 incomingMessage.getText().getBody().isBlank()) {
             return;
         }
-//        String messageBody = incomingMessage.getText().getBody();
-//        log.info("✉️ Texto recibido: {}", messageBody);
-
-        sendWhatsappTextMessage.sendTextMessage(to, mensajeRespuesta);
+        String messageBody = incomingMessage.getText().getBody();
+        Answer mensajeRespuesta = getIAResponse.getIAResponse(messageBody, phoneNumberIn, contacto);
+        sendWhatsappTextMessage.sendTextMessage(phoneNumberIn, mensajeRespuesta.getAnswer());
     }
 
     private String pretty(Object obj) {
